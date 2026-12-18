@@ -12,6 +12,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState<'dashboard'|'clients'|'debts'>('dashboard')
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [currency, setCurrency] = useState<Currency>('FCFA')
+const [language, setLanguage] = useState<Language>('fr')
   const [clients, setClients] = useState<Client[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
   const [search, setSearch] = useState('')
