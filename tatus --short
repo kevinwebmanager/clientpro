@@ -1,0 +1,50 @@
+warning: in the working copy of 'src/App.tsx', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/App.tsx b/src/App.tsx[m
+[1mindex d7ef5eb..74e2d06 100644[m
+[1m--- a/src/App.tsx[m
+[1m+++ b/src/App.tsx[m
+[36m@@ -22,11 +22,39 @@[m [mexport default function App() {[m
+   const [repayDebt, setRepayDebt] = useState<Debt | null>(null)[m
+ [m
+   useEffect(() => {[m
+[31m-    if (!supabase) { setLoading(false); return }[m
+[31m-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })[m
+[31m-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))[m
+[31m-    return () => listener.subscription.unsubscribe()[m
+[31m-  }, [])[m
+[32m+[m[32m  if (!supabase) {[m
+[32m+[m[32m    setLoading(false)[m
+[32m+[m[32m    return[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  let mounted = true[m
+[32m+[m[32m  let authEventReceived = false[m
+[32m+[m
+[32m+[m[32m  const { data: listener } = supabase.auth.onAuthStateChange([m
+[32m+[m[32m    (_event, newSession) => {[m
+[32m+[m[32m      authEventReceived = true[m
+[32m+[m[32m      if (mounted) {[m
+[32m+[m[32m        setSession(newSession)[m
+[32m+[m[32m        setLoading(false)[m
+[32m+[m[32m      }[m
+[32m+[m[32m    }[m
+[32m+[m[32m  )[m
+[32m+[m
+[32m+[m[32m  supabase.auth.getSession().then(({ data, error }) => {[m
+[32m+[m[32m    if (mounted && !authEventReceived) {[m
+[32m+[m[32m      if (error) {[m
+[32m+[m[32m        setNotice(error.message)[m
+[32m+[m[32m      }[m
+[32m+[m[32m      setSession(data.session)[m
+[32m+[m[32m      setLoading(false)[m
+[32m+[m[32m    }[m
+[32m+[m[32m  })[m
+[32m+[m
+[32m+[m[32m  return () => {[m
+[32m+[m[32m    mounted = false[m
+[32m+[m[32m    listener.subscription.unsubscribe()[m
+[32m+[m[32m  }[m
+[32m+[m[32m}, [])[m
+ [m
+   useEffect(() => { if (session?.user) loadData() }, [session])[m
+ [m

@@ -22,11 +22,39 @@ export default function App() {
   const [repayDebt, setRepayDebt] = useState<Debt | null>(null)
 
   useEffect(() => {
-    if (!supabase) { setLoading(false); return }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false) })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
-    return () => listener.subscription.unsubscribe()
-  }, [])
+  if (!supabase) {
+    setLoading(false)
+    return
+  }
+
+  let mounted = true
+  let authEventReceived = false
+
+  const { data: listener } = supabase.auth.onAuthStateChange(
+    (_event, newSession) => {
+      authEventReceived = true
+      if (mounted) {
+        setSession(newSession)
+        setLoading(false)
+      }
+    }
+  )
+
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (mounted && !authEventReceived) {
+      if (error) {
+        setNotice(error.message)
+      }
+      setSession(data.session)
+      setLoading(false)
+    }
+  })
+
+  return () => {
+    mounted = false
+    listener.subscription.unsubscribe()
+  }
+}, [])
 
   useEffect(() => { if (session?.user) loadData() }, [session])
 
