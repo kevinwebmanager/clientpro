@@ -1,19 +1,347 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { supabase, configured, money, errorMessage } from './lib'
-import { LayoutDashboard, Users, HandCoins, LogOut, Plus, Search, Menu, X, Wallet, TrendingUp, AlertCircle, MessageCircle, ArrowDownLeft, ShieldCheck } from 'lucide-react'
+import { supabase, configured, errorMessage } from './lib'
+import {
+  LayoutDashboard, Users, HandCoins, LogOut, Plus, Search,
+  Menu, X, Wallet, TrendingUp, AlertCircle, ShieldCheck
+} from 'lucide-react'
 
-type Client = { id: string; name: string; phone: string; created_at: string }
-type Debt = { id: string; client_id: string; amount: number; paid_amount: number; due_date: string | null; note: string | null; status: string; created_at: string }
-type Profile = { id: string; business_name: string | null; role: string }
+type Currency = 'XOF' | 'EUR' | 'USD'
+type Language = 'fr' | 'en' | 'es'
+
+type Client = {
+  id: string
+  name: string
+  phone: string
+  created_at: string
+}
+
+type Debt = {
+  id: string
+  client_id: string
+  amount: number
+  paid_amount: number
+  due_date: string | null
+  note: string | null
+  status: string
+  created_at: string
+}
+
+type Profile = {
+  id: string
+  business_name: string | null
+  role: string
+}
+
+const translations: Record<Language, Record<string, string>> = {
+  fr: {
+    dashboard: 'Tableau de bord',
+    clients: 'Mes clients',
+    debts: 'Suivi des dettes',
+    business: 'Mon entreprise',
+    merchant: 'Espace commerçant',
+    protected: 'Données protégées',
+    logout: 'Déconnexion',
+    connected: 'Connecté',
+    workspace: 'VOTRE ESPACE',
+    directory: 'Répertoire clients',
+    directoryDesc: 'Retrouvez les coordonnées de vos clients.',
+    addClient: 'Ajouter un client',
+    newDebt: 'Nouvelle dette',
+    client: 'CLIENT',
+    phone: 'TÉLÉPHONE',
+    added: 'AJOUTÉ LE',
+    amount: 'MONTANT INITIAL',
+    remaining: 'RESTE À PAYER',
+    due: 'ÉCHÉANCE',
+    state: 'ÉTAT',
+    action: 'ACTION',
+    debtManagement: 'Gestion des dettes',
+    debtDesc: 'Suivez les montants dus et les remboursements.',
+    search: 'Rechercher un client…',
+    noClient: 'Aucun client pour le moment.',
+    noDebt: 'Aucune dette enregistrée.',
+    paid: 'Payée',
+    pending: 'En attente',
+    recordPayment: 'Enregistrer paiement',
+    overview: "VUE D'ENSEMBLE",
+    hello: 'Bonjour 👋',
+    activity: 'Voici la situation de votre activité.',
+    registered: 'Clients enregistrés',
+    debtsLeft: 'Dettes restantes',
+    repayments: 'Remboursements reçus',
+    tracked: 'Dettes suivies',
+    latest: 'Dernières dettes',
+    latestDesc: 'Les dernières opérations enregistrées.',
+    amountLabel: 'MONTANT',
+    status: 'STATUT',
+    emptyRecent: 'Vos dettes apparaîtront ici dès leur création.',
+    setup: 'Configuration nécessaire',
+    setupDesc: "Crée ton projet Supabase, exécute le script supabase/schema.sql, puis renseigne les variables dans le fichier .env.",
+    step1: 'Copie .env.example vers .env.',
+    step2: "Ajoute l'URL du projet et la clé anon/public Supabase.",
+    step3: 'Redémarre le serveur avec npm run dev.',
+    welcome: 'VOTRE GESTION, ENFIN SIMPLIFIÉE',
+    login: 'Bon retour !',
+    signup: 'Créer votre espace',
+    authDesc: 'Gérez vos clients, vos ventes et vos dettes en toute simplicité.',
+    company: "Nom de l'entreprise",
+    email: 'Adresse e-mail',
+    password: 'Mot de passe',
+    loginButton: 'Se connecter',
+    signupButton: 'Créer mon compte',
+    wait: 'Patientez…',
+    noAccount: 'Pas encore de compte ?',
+    haveAccount: 'Vous avez déjà un compte ?',
+    createAccount: 'Créer un compte',
+    loginLink: 'Se connecter',
+    secureAuth: 'Connexion sécurisée par Supabase Auth.',
+    confirmEmail: 'Compte créé. Vérifie ton e-mail pour confirmer ton inscription.',
+    close: 'Fermer',
+    fullName: 'Nom complet',
+    phoneNumber: 'Numéro de téléphone',
+    saveClient: 'Enregistrer le client',
+    saving: 'Enregistrement…',
+    createDebt: 'Créer une dette',
+    chooseClient: 'Choisir un client',
+    amountCurrency: 'Montant',
+    dueDate: "Date d'échéance",
+    note: 'Note (facultatif)',
+    debtDetail: 'Détail de la dette',
+    addFirstClient: "Ajoute d’abord un client.",
+    saveDebt: 'Enregistrer la dette',
+    repayment: 'Enregistrer un remboursement',
+    balance: 'Solde restant',
+    received: 'Montant reçu',
+    invalidAmount: 'Montant invalide. Vérifie le solde restant.',
+    confirmPayment: 'Confirmer le paiement',
+    clientPlaceholder: 'Nom du client',
+    businessPlaceholder: 'Ex. Boutique Awa',
+    searchPlaceholder: 'Rechercher un client…',
+    passwordPlaceholder: '8 caractères minimum',
+    amountPlaceholder: 'Ex. 25000',
+    receivedPlaceholder: 'Montant reçu',
+    language: 'Langue',
+    currency: 'Devise',
+    loading: 'Chargement de CLIENTPRO…',
+    noClientShort: 'Client',
+    clientButton: 'Client'
+  },
+
+  en: {
+    dashboard: 'Dashboard',
+    clients: 'My clients',
+    debts: 'Debt tracking',
+    business: 'My business',
+    merchant: 'Business space',
+    protected: 'Protected data',
+    logout: 'Log out',
+    connected: 'Connected',
+    workspace: 'YOUR WORKSPACE',
+    directory: 'Client directory',
+    directoryDesc: 'Find your clients’ contact details.',
+    addClient: 'Add a client',
+    newDebt: 'New debt',
+    client: 'CLIENT',
+    phone: 'PHONE',
+    added: 'ADDED ON',
+    amount: 'INITIAL AMOUNT',
+    remaining: 'REMAINING',
+    due: 'DUE DATE',
+    state: 'STATUS',
+    action: 'ACTION',
+    debtManagement: 'Debt management',
+    debtDesc: 'Track amounts owed and repayments.',
+    search: 'Search for a client…',
+    noClient: 'No clients yet.',
+    noDebt: 'No debts recorded.',
+    paid: 'Paid',
+    pending: 'Pending',
+    recordPayment: 'Record payment',
+    overview: 'OVERVIEW',
+    hello: 'Hello 👋',
+    activity: 'Here is an overview of your business.',
+    registered: 'Registered clients',
+    debtsLeft: 'Outstanding debts',
+    repayments: 'Payments received',
+    tracked: 'Tracked debts',
+    latest: 'Recent debts',
+    latestDesc: 'Your latest recorded transactions.',
+    amountLabel: 'AMOUNT',
+    status: 'STATUS',
+    emptyRecent: 'Your debts will appear here once created.',
+    setup: 'Configuration required',
+    setupDesc: 'Create your Supabase project, run supabase/schema.sql, then configure the variables in the .env file.',
+    step1: 'Copy .env.example to .env.',
+    step2: 'Add your Supabase project URL and anon/public key.',
+    step3: 'Restart the server using npm run dev.',
+    welcome: 'YOUR BUSINESS, SIMPLIFIED',
+    login: 'Welcome back!',
+    signup: 'Create your workspace',
+    authDesc: 'Manage your clients, sales and debts with ease.',
+    company: 'Business name',
+    email: 'Email address',
+    password: 'Password',
+    loginButton: 'Log in',
+    signupButton: 'Create my account',
+    wait: 'Please wait…',
+    noAccount: "Don't have an account?",
+    haveAccount: 'Already have an account?',
+    createAccount: 'Create an account',
+    loginLink: 'Log in',
+    secureAuth: 'Secure authentication by Supabase Auth.',
+    confirmEmail: 'Account created. Check your email to confirm registration.',
+    close: 'Close',
+    fullName: 'Full name',
+    phoneNumber: 'Phone number',
+    saveClient: 'Save client',
+    saving: 'Saving…',
+    createDebt: 'Create a debt',
+    chooseClient: 'Choose a client',
+    amountCurrency: 'Amount',
+    dueDate: 'Due date',
+    note: 'Note (optional)',
+    debtDetail: 'Debt details',
+    addFirstClient: 'Add a client first.',
+    saveDebt: 'Save debt',
+    repayment: 'Record a repayment',
+    balance: 'Remaining balance',
+    received: 'Amount received',
+    invalidAmount: 'Invalid amount. Check the remaining balance.',
+    confirmPayment: 'Confirm payment',
+    clientPlaceholder: 'Client name',
+    businessPlaceholder: 'E.g. Awa Shop',
+    searchPlaceholder: 'Search for a client…',
+    passwordPlaceholder: 'Minimum 8 characters',
+    amountPlaceholder: 'E.g. 25000',
+    receivedPlaceholder: 'Amount received',
+    language: 'Language',
+    currency: 'Currency',
+    loading: 'Loading CLIENTPRO…',
+    noClientShort: 'Client',
+    clientButton: 'Client'
+  },
+
+  es: {
+    dashboard: 'Panel de control',
+    clients: 'Mis clientes',
+    debts: 'Seguimiento de deudas',
+    business: 'Mi empresa',
+    merchant: 'Espacio comercial',
+    protected: 'Datos protegidos',
+    logout: 'Cerrar sesión',
+    connected: 'Conectado',
+    workspace: 'TU ESPACIO',
+    directory: 'Directorio de clientes',
+    directoryDesc: 'Encuentra los datos de tus clientes.',
+    addClient: 'Añadir cliente',
+    newDebt: 'Nueva deuda',
+    client: 'CLIENTE',
+    phone: 'TELÉFONO',
+    added: 'AÑADIDO EL',
+    amount: 'IMPORTE INICIAL',
+    remaining: 'PENDIENTE',
+    due: 'VENCIMIENTO',
+    state: 'ESTADO',
+    action: 'ACCIÓN',
+    debtManagement: 'Gestión de deudas',
+    debtDesc: 'Controla las cantidades pendientes y los pagos.',
+    search: 'Buscar un cliente…',
+    noClient: 'Todavía no hay clientes.',
+    noDebt: 'No hay deudas registradas.',
+    paid: 'Pagada',
+    pending: 'Pendiente',
+    recordPayment: 'Registrar pago',
+    overview: 'RESUMEN GENERAL',
+    hello: 'Hola 👋',
+    activity: 'Aquí está el estado de tu actividad.',
+    registered: 'Clientes registrados',
+    debtsLeft: 'Deudas pendientes',
+    repayments: 'Pagos recibidos',
+    tracked: 'Deudas registradas',
+    latest: 'Últimas deudas',
+    latestDesc: 'Las últimas operaciones registradas.',
+    amountLabel: 'IMPORTE',
+    status: 'ESTADO',
+    emptyRecent: 'Tus deudas aparecerán aquí cuando las crees.',
+    setup: 'Configuración necesaria',
+    setupDesc: 'Crea tu proyecto Supabase, ejecuta supabase/schema.sql y configura las variables en el archivo .env.',
+    step1: 'Copia .env.example a .env.',
+    step2: 'Añade la URL del proyecto y la clave anon/public de Supabase.',
+    step3: 'Reinicia el servidor con npm run dev.',
+    welcome: 'TU GESTIÓN, MÁS SENCILLA',
+    login: '¡Bienvenido de nuevo!',
+    signup: 'Crear tu espacio',
+    authDesc: 'Gestiona tus clientes, ventas y deudas fácilmente.',
+    company: 'Nombre de la empresa',
+    email: 'Correo electrónico',
+    password: 'Contraseña',
+    loginButton: 'Iniciar sesión',
+    signupButton: 'Crear mi cuenta',
+    wait: 'Espera…',
+    noAccount: '¿Todavía no tienes una cuenta?',
+    haveAccount: '¿Ya tienes una cuenta?',
+    createAccount: 'Crear una cuenta',
+    loginLink: 'Iniciar sesión',
+    secureAuth: 'Autenticación segura mediante Supabase Auth.',
+    confirmEmail: 'Cuenta creada. Revisa tu correo para confirmar el registro.',
+    close: 'Cerrar',
+    fullName: 'Nombre completo',
+    phoneNumber: 'Número de teléfono',
+    saveClient: 'Guardar cliente',
+    saving: 'Guardando…',
+    createDebt: 'Crear una deuda',
+    chooseClient: 'Seleccionar cliente',
+    amountCurrency: 'Importe',
+    dueDate: 'Fecha de vencimiento',
+    note: 'Nota (opcional)',
+    debtDetail: 'Detalles de la deuda',
+    addFirstClient: 'Añade primero un cliente.',
+    saveDebt: 'Guardar deuda',
+    repayment: 'Registrar un pago',
+    balance: 'Saldo pendiente',
+    received: 'Importe recibido',
+    invalidAmount: 'Importe no válido. Comprueba el saldo pendiente.',
+    confirmPayment: 'Confirmar pago',
+    clientPlaceholder: 'Nombre del cliente',
+    businessPlaceholder: 'Ej. Tienda Awa',
+    searchPlaceholder: 'Buscar un cliente…',
+    passwordPlaceholder: 'Mínimo 8 caracteres',
+    amountPlaceholder: 'Ej. 25000',
+    receivedPlaceholder: 'Importe recibido',
+    language: 'Idioma',
+    currency: 'Moneda',
+    loading: 'Cargando CLIENTPRO…',
+    noClientShort: 'Cliente',
+    clientButton: 'Cliente'
+  }
+}
+
+const locale: Record<Language, string> = {
+  fr: 'fr-FR',
+  en: 'en-US',
+  es: 'es-ES'
+}
+
+function formatMoney(value: number, currency: Currency, language: Language) {
+  return new Intl.NumberFormat(locale[language], {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: currency === 'XOF' ? 0 : 2
+  }).format(Number(value) || 0)
+}
+
+function formatDate(value: string, language: Language) {
+  return new Date(value).toLocaleDateString(locale[language])
+}
 
 export default function App() {
   const [session, setSession] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState<'dashboard'|'clients'|'debts'>('dashboard')
+  const [page, setPage] = useState<'dashboard' | 'clients' | 'debts'>('dashboard')
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [currency, setCurrency] = useState<Currency>('FCFA')
-const [language, setLanguage] = useState<Language>('fr')
+  const [currency, setCurrency] = useState<Currency>('XOF')
+  const [language, setLanguage] = useState<Language>('fr')
   const [clients, setClients] = useState<Client[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
   const [search, setSearch] = useState('')
@@ -23,104 +351,710 @@ const [language, setLanguage] = useState<Language>('fr')
   const [showDebt, setShowDebt] = useState(false)
   const [repayDebt, setRepayDebt] = useState<Debt | null>(null)
 
+  const t = (key: string) => translations[language][key] || translations.fr[key] || key
+  const money = (value: number) => formatMoney(value, currency, language)
+
   useEffect(() => {
-  if (!supabase) {
-    setLoading(false)
-    return
-  }
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
 
-  let mounted = true
-  let authEventReceived = false
+    let mounted = true
+    let authEventReceived = false
 
-  const { data: listener } = supabase.auth.onAuthStateChange(
-    (_event, newSession) => {
-      authEventReceived = true
-      if (mounted) {
-        setSession(newSession)
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        authEventReceived = true
+        if (mounted) {
+          setSession(newSession)
+          setLoading(false)
+        }
+      }
+    )
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (mounted && !authEventReceived) {
+        if (error) setNotice(error.message)
+        setSession(data.session)
         setLoading(false)
       }
+    })
+
+    return () => {
+      mounted = false
+      listener.subscription.unsubscribe()
     }
-  )
+  }, [])
 
-  supabase.auth.getSession().then(({ data, error }) => {
-    if (mounted && !authEventReceived) {
-      if (error) {
-        setNotice(error.message)
-      }
-      setSession(data.session)
-      setLoading(false)
-    }
-  })
-
-  return () => {
-    mounted = false
-    listener.subscription.unsubscribe()
-  }
-}, [])
-
-  useEffect(() => { if (session?.user) loadData() }, [session])
+  useEffect(() => {
+    if (session?.user) loadData()
+  }, [session])
 
   async function loadData() {
-    if (!supabase) return
+    if (!supabase || !session?.user) return
+
     const uid = session.user.id
+
     const [p, c, d] = await Promise.all([
       supabase.from('profiles').select('id,business_name,role').eq('id', uid).maybeSingle(),
       supabase.from('clients').select('*').order('created_at', { ascending: false }),
       supabase.from('debts').select('*').order('created_at', { ascending: false })
     ])
-    if (p.error || c.error || d.error) setNotice(p.error?.message || c.error?.message || d.error?.message || '')
+
+    if (p.error || c.error || d.error) {
+      setNotice(p.error?.message || c.error?.message || d.error?.message || '')
+    }
+
     setProfile(p.data)
     setClients(c.data || [])
     setDebts(d.data || [])
   }
 
-  const clientMap = useMemo(() => new Map(clients.map(c => [c.id, c.name])), [clients])
-  const totalDebt = debts.reduce((s,d) => s + Math.max(0, Number(d.amount)-Number(d.paid_amount)), 0)
-  const totalPaid = debts.reduce((s,d) => s + Number(d.paid_amount), 0)
-  const filteredClients = clients.filter(c => (c.name+' '+c.phone).toLowerCase().includes(search.toLowerCase()))
-  const filteredDebts = debts.filter(d => (clientMap.get(d.client_id)||'').toLowerCase().includes(search.toLowerCase()))
+  const clientMap = useMemo(
+    () => new Map(clients.map(c => [c.id, c.name])),
+    [clients]
+  )
 
-  if (loading) return <div className="center-screen">Chargement de CLIENTPRO…</div>
-  if (!configured) return <Setup />
-  if (!session) return <Auth />
+  const totalDebt = debts.reduce(
+    (s, d) => s + Math.max(0, Number(d.amount) - Number(d.paid_amount)),
+    0
+  )
 
-  async function signOut() { await supabase!.auth.signOut() }
+  const totalPaid = debts.reduce((s, d) => s + Number(d.paid_amount), 0)
 
-  return <div className="app-shell">
-    <aside className={`sidebar ${mobileNav?'open':''}`}>
-      <div className="brand"><div className="brand-mark">C</div><div><b>CLIENTPRO</b><small>Gestion commerciale</small></div><button className="mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
-      <div className="workspace"><span className="avatar">{(profile?.business_name || 'E').slice(0,1).toUpperCase()}</span><div><b>{profile?.business_name || 'Mon entreprise'}</b><small>Espace commerçant</small></div></div>
-      <nav>
-        <button className={page==='dashboard'?'active':''} onClick={()=>{setPage('dashboard');setMobileNav(false)}}><LayoutDashboard/> Tableau de bord</button>
-        <button className={page==='clients'?'active':''} onClick={()=>{setPage('clients');setMobileNav(false)}}><Users/> Clients <span className="nav-count">{clients.length}</span></button>
-        <button className={page==='debts'?'active':''} onClick={()=>{setPage('debts');setMobileNav(false)}}><HandCoins/> Dettes <span className="nav-count">{debts.filter(d=>d.status!=='paid').length}</span></button>
-      </nav>
-      <div className="sidebar-bottom"><div className="secure"><ShieldCheck size={17}/> Données protégées</div><button className="logout" onClick={signOut}><LogOut/> Déconnexion</button></div>
-    </aside>
-    {mobileNav && <div className="scrim" onClick={()=>setMobileNav(false)} />}
-    <main className="main">
-      <header className="topbar"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="eyebrow">VOTRE ESPACE</span><h1>{page==='dashboard'?'Tableau de bord':page==='clients'?'Mes clients':'Suivi des dettes'}</h1></div><div className="top-actions"><span className="online-dot"/> <span className="user-label">Connecté</span><span className="avatar small">{(profile?.business_name||'E').slice(0,1).toUpperCase()}</span></div></header>
-      {notice && <div className="notice"><AlertCircle size={17}/>{notice}<button onClick={()=>setNotice('')}>Fermer</button></div>}
-      {page==='dashboard' && <Dashboard clients={clients} debts={debts} totalDebt={totalDebt} totalPaid={totalPaid} clientMap={clientMap} onAddClient={()=>setShowClient(true)} onAddDebt={()=>setShowDebt(true)} />}
-      {page==='clients' && <section className="panel"><div className="section-head"><div><h2>Répertoire clients</h2><p>Retrouvez les coordonnées de vos clients.</p></div><button className="primary" onClick={()=>setShowClient(true)}><Plus size={17}/> Ajouter un client</button></div><SearchBox value={search} onChange={setSearch}/><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>TÉLÉPHONE</th><th>AJOUTÉ LE</th></tr></thead><tbody>{filteredClients.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td>{c.phone}</td><td>{new Date(c.created_at).toLocaleDateString('fr-FR')}</td></tr>)}</tbody></table>{filteredClients.length===0&&<Empty text="Aucun client pour le moment."/>}</div></section>}
-      {page==='debts' && <section className="panel"><div className="section-head"><div><h2>Gestion des dettes</h2><p>Suivez les montants dus et les remboursements.</p></div><button className="primary" onClick={()=>setShowDebt(true)}><Plus size={17}/> Nouvelle dette</button></div><SearchBox value={search} onChange={setSearch}/><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>MONTANT INITIAL</th><th>RESTE À PAYER</th><th>ÉCHÉANCE</th><th>ÉTAT</th><th>ACTION</th></tr></thead><tbody>{filteredDebts.map(d=>{const remaining=Number(d.amount)-Number(d.paid_amount);return <tr key={d.id}><td><b>{clientMap.get(d.client_id)||'Client'}</b></td><td>{money(Number(d.amount))}</td><td className="amount">{money(remaining)}</td><td>{d.due_date?new Date(d.due_date+'T00:00:00').toLocaleDateString('fr-FR'):'—'}</td><td><span className={`status ${remaining<=0?'paid':'pending'}`}>{remaining<=0?'Payée':'En attente'}</span></td><td>{remaining>0&&<button className="text-btn" onClick={()=>setRepayDebt(d)}>Enregistrer paiement</button>}</td></tr>})}</tbody></table>{filteredDebts.length===0&&<Empty text="Aucune dette enregistrée."/>}</div></section>}
-    </main>
-    {showClient&&<ClientModal onClose={()=>setShowClient(false)} onSaved={async()=>{setShowClient(false);await loadData()}} />}
-    {showDebt&&<DebtModal clients={clients} onClose={()=>setShowDebt(false)} onSaved={async()=>{setShowDebt(false);await loadData()}} />}
-    {repayDebt&&<RepayModal debt={repayDebt} onClose={()=>setRepayDebt(null)} onSaved={async()=>{setRepayDebt(null);await loadData()}} />}
-  </div>
+  const filteredClients = clients.filter(c =>
+    (c.name + ' ' + c.phone).toLowerCase().includes(search.toLowerCase())
+  )
+
+  const filteredDebts = debts.filter(d =>
+    (clientMap.get(d.client_id) || '').toLowerCase().includes(search.toLowerCase())
+  )
+
+  if (loading) {
+    return <div className="center-screen">{t('loading')}</div>
+  }
+
+  if (!configured) return <Setup language={language} />
+  if (!session) return <Auth language={language} />
+
+  async function signOut() {
+    await supabase!.auth.signOut()
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark">C</div>
+          <div>
+            <b>CLIENTPRO</b>
+            <small>Gestion commerciale</small>
+          </div>
+          <button className="mobile-close" onClick={() => setMobileNav(false)}>
+            <X />
+          </button>
+        </div>
+
+        <div className="workspace">
+          <span className="avatar">
+            {(profile?.business_name || 'E').slice(0, 1).toUpperCase()}
+          </span>
+          <div>
+            <b>{profile?.business_name || t('business')}</b>
+            <small>{t('merchant')}</small>
+          </div>
+        </div>
+
+        <nav>
+          <button className={page === 'dashboard' ? 'active' : ''} onClick={() => { setPage('dashboard'); setMobileNav(false) }}>
+            <LayoutDashboard /> {t('dashboard')}
+          </button>
+
+          <button className={page === 'clients' ? 'active' : ''} onClick={() => { setPage('clients'); setMobileNav(false) }}>
+            <Users /> {t('clients')} <span className="nav-count">{clients.length}</span>
+          </button>
+
+          <button className={page === 'debts' ? 'active' : ''} onClick={() => { setPage('debts'); setMobileNav(false) }}>
+            <HandCoins /> {t('debts')} <span className="nav-count">{debts.filter(d => d.status !== 'paid').length}</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="secure"><ShieldCheck size={17} /> {t('protected')}</div>
+          <button className="logout" onClick={signOut}>
+            <LogOut /> {t('logout')}
+          </button>
+        </div>
+      </aside>
+
+      {mobileNav && <div className="scrim" onClick={() => setMobileNav(false)} />}
+
+      <main className="main">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setMobileNav(true)}>
+            <Menu />
+          </button>
+
+          <div>
+            <span className="eyebrow">{t('workspace')}</span>
+            <h1>
+              {page === 'dashboard' ? t('dashboard') : page === 'clients' ? t('clients') : t('debts')}
+            </h1>
+          </div>
+
+          <div className="top-actions">
+            <select aria-label={t('currency')} value={currency} onChange={e => setCurrency(e.target.value as Currency)}>
+              <option value="XOF">FCFA (XOF)</option>
+              <option value="EUR">Euro (EUR €)</option>
+              <option value="USD">Dollar (USD $)</option>
+            </select>
+
+            <select aria-label={t('language')} value={language} onChange={e => setLanguage(e.target.value as Language)}>
+              <option value="fr">🇫🇷 Français</option>
+              <option value="en">🇬🇧 English</option>
+              <option value="es">🇪🇸 Español</option>
+            </select>
+
+            <span className="online-dot" />
+            <span className="user-label">{t('connected')}</span>
+            <span className="avatar small">
+              {(profile?.business_name || 'E').slice(0, 1).toUpperCase()}
+            </span>
+          </div>
+        </header>
+
+        {notice && (
+          <div className="notice">
+            <AlertCircle size={17} />
+            {notice}
+            <button onClick={() => setNotice('')}>{t('close')}</button>
+          </div>
+        )}
+
+        {page === 'dashboard' && (
+          <Dashboard
+            clients={clients}
+            debts={debts}
+            totalDebt={totalDebt}
+            totalPaid={totalPaid}
+            clientMap={clientMap}
+            money={money}
+            t={t}
+            onAddClient={() => setShowClient(true)}
+            onAddDebt={() => setShowDebt(true)}
+          />
+        )}
+
+        {page === 'clients' && (
+          <section className="panel">
+            <div className="section-head">
+              <div>
+                <h2>{t('directory')}</h2>
+                <p>{t('directoryDesc')}</p>
+              </div>
+              <button className="primary" onClick={() => setShowClient(true)}>
+                <Plus size={17} /> {t('addClient')}
+              </button>
+            </div>
+
+            <SearchBox value={search} onChange={setSearch} t={t} />
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t('client')}</th>
+                    <th>{t('phone')}</th>
+                    <th>{t('added')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredClients.map(c => (
+                    <tr key={c.id}>
+                      <td><b>{c.name}</b></td>
+                      <td>{c.phone}</td>
+                      <td>{formatDate(c.created_at, language)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredClients.length === 0 && <Empty text={t('noClient')} />}
+            </div>
+          </section>
+        )}
+
+        {page === 'debts' && (
+          <section className="panel">
+            <div className="section-head">
+              <div>
+                <h2>{t('debtManagement')}</h2>
+                <p>{t('debtDesc')}</p>
+              </div>
+              <button className="primary" onClick={() => setShowDebt(true)}>
+                <Plus size={17} /> {t('newDebt')}
+              </button>
+            </div>
+
+            <SearchBox value={search} onChange={setSearch} t={t} />
+
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t('client')}</th>
+                    <th>{t('amount')}</th>
+                    <th>{t('remaining')}</th>
+                    <th>{t('due')}</th>
+                    <th>{t('state')}</th>
+                    <th>{t('action')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDebts.map(d => {
+                    const remaining = Number(d.amount) - Number(d.paid_amount)
+                    return (
+                      <tr key={d.id}>
+                        <td><b>{clientMap.get(d.client_id) || t('noClientShort')}</b></td>
+                        <td>{money(Number(d.amount))}</td>
+                        <td className="amount">{money(remaining)}</td>
+                        <td>{d.due_date ? formatDate(d.due_date, language) : '—'}</td>
+                        <td>
+                          <span className={`status ${remaining <= 0 ? 'paid' : 'pending'}`}>
+                            {remaining <= 0 ? t('paid') : t('pending')}
+                          </span>
+                        </td>
+                        <td>
+                          {remaining > 0 && (
+                            <button className="text-btn" onClick={() => setRepayDebt(d)}>
+                              {t('recordPayment')}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+              {filteredDebts.length === 0 && <Empty text={t('noDebt')} />}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {showClient && (
+        <ClientModal
+          onClose={() => setShowClient(false)}
+          onSaved={async () => { setShowClient(false); await loadData() }}
+          t={t}
+        />
+      )}
+
+      {showDebt && (
+        <DebtModal
+          clients={clients}
+          onClose={() => setShowDebt(false)}
+          onSaved={async () => { setShowDebt(false); await loadData() }}
+          currency={currency}
+          t={t}
+        />
+      )}
+
+      {repayDebt && (
+        <RepayModal
+          debt={repayDebt}
+          onClose={() => setRepayDebt(null)}
+          onSaved={async () => { setRepayDebt(null); await loadData() }}
+          money={money}
+          t={t}
+          currency={currency}
+        />
+      )}
+    </div>
+  )
 }
 
-function Setup(){return <div className="auth-bg"><div className="auth-card"><div className="brand centered"><div className="brand-mark">C</div><b>CLIENTPRO</b></div><h1>Configuration nécessaire</h1><p>Crée ton projet Supabase, exécute le script <code>supabase/schema.sql</code>, puis renseigne les variables dans le fichier <code>.env</code>.</p><ol><li>Copie <code>.env.example</code> vers <code>.env</code>.</li><li>Ajoute l'URL du projet et la clé anon/public Supabase.</li><li>Redémarre le serveur avec <code>npm run dev</code>.</li></ol></div></div>}
+function Setup({ language = 'fr' }: { language?: Language }) {
+  const t = (key: string) => translations[language][key] || translations.fr[key] || key
 
-function Auth(){const [mode,setMode]=useState<'login'|'signup'>('login');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [business,setBusiness]=useState('');const [busy,setBusy]=useState(false);const [err,setErr]=useState('');async function submit(e:FormEvent){e.preventDefault();setBusy(true);setErr('');try{if(mode==='signup'){const {data,error}=await supabase!.auth.signUp({email,password,options:{data:{business_name:business}}});if(error)throw error;if(!data.session)setErr('Compte créé. Vérifie ton e-mail pour confirmer ton inscription.')}else{const {error}=await supabase!.auth.signInWithPassword({email,password});if(error)throw error}}catch(e){setErr(errorMessage(e))}finally{setBusy(false)}}return <div className="auth-bg"><form className="auth-card" onSubmit={submit}><div className="brand centered"><div className="brand-mark">C</div><b>CLIENTPRO</b></div><span className="eyebrow">VOTRE GESTION, ENFIN SIMPLIFIÉE</span><h1>{mode==='login'?'Bon retour !':'Créer votre espace'}</h1><p>Gérez vos clients, vos ventes et vos dettes en toute simplicité.</p>{mode==='signup'&&<label>Nom de l'entreprise<input required value={business} onChange={e=>setBusiness(e.target.value)} placeholder="Ex. Boutique Awa"/></label>}<label>Adresse e-mail<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@entreprise.com"/></label><label>Mot de passe<input required minLength={8} type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>{err&&<div className="error">{err}</div>}<button className="primary full" disabled={busy}>{busy?'Patientez…':mode==='login'?'Se connecter':'Créer mon compte'}</button><p className="switch">{mode==='login'?'Pas encore de compte ?':'Vous avez déjà un compte ?'} <button type="button" onClick={()=>{setMode(mode==='login'?'signup':'login');setErr('')}}>{mode==='login'?'Créer un compte':'Se connecter'}</button></p><small className="legal">Connexion sécurisée par Supabase Auth.</small></form></div>}
+  return (
+    <div className="auth-bg">
+      <div className="auth-card">
+        <div className="brand centered">
+          <div className="brand-mark">C</div>
+          <b>CLIENTPRO</b>
+        </div>
+        <h1>{t('setup')}</h1>
+        <p>{t('setupDesc')}</p>
+        <ol>
+          <li>{t('step1')}</li>
+          <li>{t('step2')}</li>
+          <li>{t('step3')}</li>
+        </ol>
+      </div>
+    </div>
+  )
+}
 
-function Dashboard({clients,debts,totalDebt,totalPaid,clientMap,onAddClient,onAddDebt}:any){const recent=debts.slice(0,5);return <><div className="welcome"><div><span className="eyebrow">VUE D'ENSEMBLE</span><h2>Bonjour 👋</h2><p>Voici la situation de votre activité.</p></div><div className="welcome-actions"><button className="secondary" onClick={onAddClient}><Plus size={16}/> Client</button><button className="primary" onClick={onAddDebt}><Plus size={16}/> Nouvelle dette</button></div></div><div className="stats"><Stat icon={<Users/>} label="Clients enregistrés" value={clients.length.toString()} tone="green"/><Stat icon={<HandCoins/>} label="Dettes restantes" value={money(totalDebt)} tone="orange"/><Stat icon={<Wallet/>} label="Remboursements reçus" value={money(totalPaid)} tone="blue"/><Stat icon={<TrendingUp/>} label="Dettes suivies" value={debts.length.toString()} tone="purple"/></div><section className="panel"><div className="section-head"><div><h2>Dernières dettes</h2><p>Les dernières opérations enregistrées.</p></div></div><div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>MONTANT</th><th>RESTANT</th><th>STATUT</th></tr></thead><tbody>{recent.map((d:Debt)=><tr key={d.id}><td><b>{clientMap.get(d.client_id)||'Client'}</b></td><td>{money(Number(d.amount))}</td><td className="amount">{money(Math.max(0,Number(d.amount)-Number(d.paid_amount)))}</td><td><span className={`status ${d.status==='paid'?'paid':'pending'}`}>{d.status==='paid'?'Payée':'En attente'}</span></td></tr>)}</tbody></table>{recent.length===0&&<Empty text="Vos dettes apparaîtront ici dès leur création."/>}</div></section></>}
-function Stat({icon,label,value,tone}:any){return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><span>{label}</span><strong>{value}</strong></div>}
-function SearchBox({value,onChange}:any){return <div className="searchbox"><Search size={17}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder="Rechercher un client…"/></div>}
-function Empty({text}:any){return <div className="empty"><Users size={25}/>{text}</div>}
+function Auth({ language = 'fr' }: { language?: Language }) {
+  const t = (key: string) => translations[language][key] || translations.fr[key] || key
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [business, setBusiness] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
 
-function ClientModal({onClose,onSaved}:any){const [name,setName]=useState('');const [phone,setPhone]=useState('');const [busy,setBusy]=useState(false);const [err,setErr]=useState('');async function submit(e:FormEvent){e.preventDefault();setBusy(true);setErr('');const {error}=await supabase!.from('clients').insert({name:name.trim(),phone:phone.trim()});setBusy(false);if(error)setErr(error.message);else onSaved()}return <Modal title="Ajouter un client" onClose={onClose}><form onSubmit={submit}><label>Nom complet<input required value={name} onChange={e=>setName(e.target.value)} placeholder="Nom du client"/></label><label>Numéro de téléphone<input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+229…"/></label>{err&&<div className="error">{err}</div>}<button className="primary full" disabled={busy}>{busy?'Enregistrement…':'Enregistrer le client'}</button></form></Modal>}
-function DebtModal({clients,onClose,onSaved}:any){const [client,setClient]=useState(clients[0]?.id||'');const [amount,setAmount]=useState('');const [due,setDue]=useState('');const [note,setNote]=useState('');const [err,setErr]=useState('');const [busy,setBusy]=useState(false);async function submit(e:FormEvent){e.preventDefault();if(!client){setErr('Ajoute d’abord un client.');return}setBusy(true);const {error}=await supabase!.from('debts').insert({client_id:client,amount:Number(amount),paid_amount:0,due_date:due||null,note:note||null,status:'pending'});setBusy(false);if(error)setErr(error.message);else onSaved()}return <Modal title="Créer une dette" onClose={onClose}><form onSubmit={submit}><label>Client<select required value={client} onChange={e=>setClient(e.target.value)}><option value="">Choisir un client</option>{clients.map((c:Client)=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Montant (FCFA)<input required min="1" type="number" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Ex. 25000"/></label><label>Date d'échéance<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label><label>Note (facultatif)<textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Détail de la dette"/></label>{err&&<div className="error">{err}</div>}<button className="primary full" disabled={busy}>{busy?'Enregistrement…':'Enregistrer la dette'}</button></form></Modal>}
-function RepayModal({debt,onClose,onSaved}:any){const [amount,setAmount]=useState('');const [err,setErr]=useState('');const [busy,setBusy]=useState(false);const remaining=Number(debt.amount)-Number(debt.paid_amount);async function submit(e:FormEvent){e.preventDefault();const n=Number(amount);if(n<=0||n>remaining){setErr('Montant invalide. Vérifie le solde restant.');return}setBusy(true);const {error}=await supabase!.rpc('record_repayment',{p_debt_id:debt.id,p_amount:n});setBusy(false);if(error)setErr(error.message);else onSaved()}return <Modal title="Enregistrer un remboursement" onClose={onClose}><form onSubmit={submit}><div className="balance">Solde restant <b>{money(remaining)}</b></div><label>Montant reçu (FCFA)<input type="number" min="1" max={remaining} required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Montant reçu"/></label>{err&&<div className="error">{err}</div>}<button className="primary full" disabled={busy}>{busy?'Enregistrement…':'Confirmer le paiement'}</button></form></Modal>}
-function Modal({title,onClose,children}:any){return <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className="modal"><div className="modal-head"><h2>{title}</h2><button onClick={onClose}><X/></button></div>{children}</div></div>}
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setErr('')
+
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase!.auth.signUp({
+          email,
+          password,
+          options: { data: { business_name: business } }
+        })
+
+        if (error) throw error
+        if (!data.session) setErr(t('confirmEmail'))
+      } else {
+        const { error } = await supabase!.auth.signInWithPassword({ email, password })
+        if (error) throw error
+      }
+    } catch (e) {
+      setErr(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="auth-bg">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="brand centered">
+          <div className="brand-mark">C</div>
+          <b>CLIENTPRO</b>
+        </div>
+
+        <span className="eyebrow">{t('welcome')}</span>
+        <h1>{mode === 'login' ? t('login') : t('signup')}</h1>
+        <p>{t('authDesc')}</p>
+
+        {mode === 'signup' && (
+          <label>{t('company')}
+            <input required value={business} onChange={e => setBusiness(e.target.value)} placeholder={t('businessPlaceholder')} />
+          </label>
+        )}
+
+        <label>{t('email')}
+          <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@entreprise.com" />
+        </label>
+
+        <label>{t('password')}
+          <input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('passwordPlaceholder')} />
+        </label>
+
+        {err && <div className="error">{err}</div>}
+
+        <button className="primary full" disabled={busy}>
+          {busy ? t('wait') : mode === 'login' ? t('loginButton') : t('signupButton')}
+        </button>
+
+        <p className="switch">
+          {mode === 'login' ? t('noAccount') : t('haveAccount')}
+          {' '}
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setErr('') }}>
+            {mode === 'login' ? t('createAccount') : t('loginLink')}
+          </button>
+        </p>
+
+        <small className="legal">{t('secureAuth')}</small>
+      </form>
+    </div>
+  )
+}
+
+function Dashboard({ clients, debts, totalDebt, totalPaid, clientMap, onAddClient, onAddDebt, money, t }: any) {
+  const recent = debts.slice(0, 5)
+
+  return (
+    <>
+      <div className="welcome">
+        <div>
+          <span className="eyebrow">{t('overview')}</span>
+          <h2>{t('hello')}</h2>
+          <p>{t('activity')}</p>
+        </div>
+        <div className="welcome-actions">
+          <button className="secondary" onClick={onAddClient}>
+            <Plus size={16} /> {t('clientButton')}
+          </button>
+          <button className="primary" onClick={onAddDebt}>
+            <Plus size={16} /> {t('newDebt')}
+          </button>
+        </div>
+      </div>
+
+      <div className="stats">
+        <Stat icon={<Users />} label={t('registered')} value={clients.length.toString()} tone="green" />
+        <Stat icon={<HandCoins />} label={t('debtsLeft')} value={money(totalDebt)} tone="orange" />
+        <Stat icon={<Wallet />} label={t('repayments')} value={money(totalPaid)} tone="blue" />
+        <Stat icon={<TrendingUp />} label={t('tracked')} value={debts.length.toString()} tone="purple" />
+      </div>
+
+      <section className="panel">
+        <div className="section-head">
+          <div>
+            <h2>{t('latest')}</h2>
+            <p>{t('latestDesc')}</p>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t('client')}</th>
+                <th>{t('amountLabel')}</th>
+                <th>{t('remaining')}</th>
+                <th>{t('status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((d: Debt) => (
+                <tr key={d.id}>
+                  <td><b>{clientMap.get(d.client_id) || t('noClientShort')}</b></td>
+                  <td>{money(Number(d.amount))}</td>
+                  <td className="amount">
+                    {money(Math.max(0, Number(d.amount) - Number(d.paid_amount)))}
+                  </td>
+                  <td>
+                    <span className={`status ${d.status === 'paid' ? 'paid' : 'pending'}`}>
+                      {d.status === 'paid' ? t('paid') : t('pending')}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {recent.length === 0 && <Empty text={t('emptyRecent')} />}
+        </div>
+      </section>
+    </>
+  )
+}
+
+function Stat({ icon, label, value, tone }: any) {
+  return (
+    <div className="stat-card">
+      <div className={`stat-icon ${tone}`}>{icon}</div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  )
+}
+
+function SearchBox({ value, onChange, t }: any) {
+  return (
+    <div className="searchbox">
+      <Search size={17} />
+      <input value={value} onChange={e => onChange(e.target.value)} placeholder={t('searchPlaceholder')} />
+    </div>
+  )
+}
+
+function Empty({ text }: any) {
+  return <div className="empty"><Users size={25} />{text}</div>
+}
+
+function ClientModal({ onClose, onSaved, t }: any) {
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setErr('')
+
+    const { error } = await supabase!.from('clients').insert({
+      name: name.trim(),
+      phone: phone.trim()
+    })
+
+    setBusy(false)
+    if (error) setErr(error.message)
+    else onSaved()
+  }
+
+  return (
+    <Modal title={t('addClient')} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>{t('fullName')}
+          <input required value={name} onChange={e => setName(e.target.value)} placeholder={t('clientPlaceholder')} />
+        </label>
+
+        <label>{t('phoneNumber')}
+          <input required value={phone} onChange={e => setPhone(e.target.value)} placeholder="+229…" />
+        </label>
+
+        {err && <div className="error">{err}</div>}
+
+        <button className="primary full" disabled={busy}>
+          {busy ? t('saving') : t('saveClient')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+function DebtModal({ clients, onClose, onSaved, currency, t }: any) {
+  const [client, setClient] = useState(clients[0]?.id || '')
+  const [amount, setAmount] = useState('')
+  const [due, setDue] = useState('')
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+
+    if (!client) {
+      setErr(t('addFirstClient'))
+      return
+    }
+
+    if (Number(amount) <= 0) {
+      setErr(t('invalidAmount'))
+      return
+    }
+
+    setBusy(true)
+
+    const { error } = await supabase!.from('debts').insert({
+      client_id: client,
+      amount: Number(amount),
+      paid_amount: 0,
+      due_date: due || null,
+      note: note || null,
+      status: 'pending'
+    })
+
+    setBusy(false)
+
+    if (error) setErr(error.message)
+    else onSaved()
+  }
+
+  return (
+    <Modal title={t('createDebt')} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>{t('client')}
+          <select required value={client} onChange={e => setClient(e.target.value)}>
+            <option value="">{t('chooseClient')}</option>
+            {clients.map((c: Client) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <label>{t('amountCurrency')} ({currency})
+          <input required min="1" type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder={t('amountPlaceholder')} />
+        </label>
+
+        <label>{t('dueDate')}
+          <input type="date" value={due} onChange={e => setDue(e.target.value)} />
+        </label>
+
+        <label>{t('note')}
+          <textarea value={note} onChange={e => setNote(e.target.value)} placeholder={t('debtDetail')} />
+        </label>
+
+        {err && <div className="error">{err}</div>}
+
+        <button className="primary full" disabled={busy}>
+          {busy ? t('saving') : t('saveDebt')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+function RepayModal({ debt, onClose, onSaved, money, t, currency }: any) {
+  const [amount, setAmount] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const remaining = Number(debt.amount) - Number(debt.paid_amount)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+
+    const n = Number(amount)
+
+    if (n <= 0 || n > remaining) {
+      setErr(t('invalidAmount'))
+      return
+    }
+
+    setBusy(true)
+
+    const { error } = await supabase!.rpc('record_repayment', {
+      p_debt_id: debt.id,
+      p_amount: n
+    })
+
+    setBusy(false)
+
+    if (error) setErr(error.message)
+    else onSaved()
+  }
+
+  return (
+    <Modal title={t('repayment')} onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="balance">
+          {t('balance')} <b>{money(remaining)}</b>
+        </div>
+
+        <label>{t('received')} ({currency})
+          <input
+            type="number"
+            min="1"
+            max={remaining}
+            required
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+            placeholder={t('receivedPlaceholder')}
+          />
+        </label>
+
+        {err && <div className="error">{err}</div>}
+
+        <button className="primary full" disabled={busy}>
+          {busy ? t('saving') : t('confirmPayment')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+function Modal({ title, onClose, children }: any) {
+  return (
+    <div className="modal-backdrop" onMouseDown={e => {
+      if (e.target === e.currentTarget) onClose()
+    }}>
+      <div className="modal">
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button onClick={onClose}><X /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
